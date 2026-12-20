@@ -1,6 +1,7 @@
 """Veri ön işleme ve özellik mühendisliği."""
 from __future__ import annotations
 
+from functools import lru_cache
 import json
 
 import numpy as np
@@ -56,11 +57,18 @@ def _fault_points(step_km: float = 1.0) -> np.ndarray | None:
     return np.vstack(pts) if pts else None
 
 
-def distance_to_fault(lat, lon) -> np.ndarray:
+@lru_cache(maxsize=1)
+def _fault_tree() -> BallTree | None:
     fp = _fault_points()
     if fp is None:
+        return None
+    return BallTree(np.radians(fp), metric="haversine")
+
+
+def distance_to_fault(lat, lon) -> np.ndarray:
+    tree = _fault_tree()
+    if tree is None:
         return np.full(len(lat), np.nan)
-    tree = BallTree(np.radians(fp), metric="haversine")
     dist, _ = tree.query(np.radians(np.c_[lat, lon]), k=1)
     return dist[:, 0] * C.EARTH_RADIUS_KM
 

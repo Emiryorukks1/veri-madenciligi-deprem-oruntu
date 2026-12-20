@@ -47,8 +47,11 @@ def gutenberg_richter(mags, mc: float | None = None, bin_width: float = 0.1) -> 
         mc = magnitude_of_completeness(mags, bin_width)
     m = mags[mags >= mc - 1e-9]
     n = len(m)
+    if n < 2:
+        raise ValueError(f"Gutenberg-Richter hesabı için Mc={mc} üzerinde en az 2 olay gerekir (N={n}).")
     mean = m.mean()
-    b = np.log10(np.e) / (mean - (mc - bin_width / 2))
+    denom = max(float(mean - (mc - bin_width / 2)), 1e-6)
+    b = np.log10(np.e) / denom
     b_err = 2.3 * b ** 2 * np.sqrt(np.sum((m - mean) ** 2) / (n * (n - 1)))
     a = np.log10(n) + b * mc
     return GRResult(mc=mc, b=float(b), b_err=float(b_err), a=float(a), n=n)
@@ -153,6 +156,8 @@ def fit_omori(t_after_days, t_start: float = 0.0, t_end: float | None = None) ->
     t_end = float(t.max()) if t_end is None else t_end
     t = t[(t >= t_start) & (t <= t_end)]
     n = len(t)
+    if n == 0:
+        raise ValueError("Omori-Utsu uyumu için eğitim penceresinde en az 1 artçı gerekir.")
 
     def integral(K, c, p):
         if abs(p - 1) < 1e-6:

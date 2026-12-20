@@ -1,4 +1,7 @@
 """v3 özellikleri için birim testleri: model kalıcılığı, risk tahmini ve canlı akış ayrıştırıcısı."""
+import ast
+from pathlib import Path
+
 import pandas as pd
 
 from src import config as C
@@ -35,9 +38,22 @@ def test_live_feed_parser_handles_valid_and_empty_csv():
     sample = (
         "time,latitude,longitude,depth,mag,type,place\n"
         "2026-12-01T10:15:00.000Z,38.42,27.14,10.5,4.2,earthquake,Izmir\n"
+        "2026-12-01T10:30:00.000Z,38.50,27.20,bad,4.1,earthquake,\n"
+        "2026-12-01T10:45:00.000Z,38.60,27.30,8.0,3.8,earthquake,\n"
         "2026-12-01T11:00:00.000Z,39.00,35.00,5.0,2.8,quarry blast,Quarry\n"
     )
     df = LF.parse_live_csv(sample)
-    assert len(df) == 1
-    assert df.iloc[0]["nearest_city"] == "İzmir"
-    assert df.iloc[0]["energy_J"] > 0
+    assert len(df) == 2
+    assert df.iloc[-1]["nearest_city"] == "İzmir"
+    assert df.iloc[0]["place"] == "Bilinmiyor"
+    assert (df["energy_J"] > 0).all()
+
+
+def test_streamlit_app_has_no_module_shadowing_or_timestamp_add_vline():
+    app_path = Path(C.ROOT) / "app" / "streamlit_app.py"
+    source = app_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.For) and isinstance(node.target, ast.Name):
+            assert node.target.id != "M", "Döngü değişkeni `M` modülünü ezmemelidir."
+    assert 'add_vline(x=r["time"]' not in source
